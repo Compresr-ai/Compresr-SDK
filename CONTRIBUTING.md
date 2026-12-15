@@ -44,28 +44,31 @@ Navigate to **Settings → Secrets and variables → Actions** and add:
 
 - `COMPRESR_API_KEY` - Your Compresr API key for integration tests (optional, only needed for integration tests)
 
-### Test Locally Before Pushing (Docker)
+### Test Locally Before Pushing
 
-Run all CI workflows locally before pushing:
+`./test_ci_local.sh` runs the SDK checks directly on your machine (no Docker
+or `act`). Run it from the repository root after setting up the Python and
+TypeScript dev dependencies:
 
 ```bash
-# Auto-installs act and runs all workflows
-./test_ci_local.sh
+(cd python && pip install -e ".[dev,all]")
+(cd typescript && npm ci)
+
+./test_ci_local.sh           # integration tests target http://localhost:8000
+./test_ci_local.sh --prod    # integration tests target https://api.compresr.ai
 ```
 
-For tests requiring an API key, create `.secrets` file:
-```bash
-echo "COMPRESR_API_KEY=your_key" > .secrets
-./test_ci_local.sh
-```
+The script loads `.env` from the repository root if it exists, so put
+`COMPRESR_API_KEY` there (see `.env.example`). It runs, in order:
 
-The script will:
-1. Install `act` if not present (requires Homebrew on macOS)
-2. Run Python SDK tests
-3. Run curl SDK tests
-4. Run security checks
+1. Python linting (black, isort, mypy, ruff)
+2. Python unit and integration tests
+3. curl SDK tests
+4. TypeScript linting and tests
+5. A scan for hardcoded API keys
 
-See [.github/TESTING.md](.github/TESTING.md) for manual `act` usage.
+Integration and curl tests need a reachable API; without `--prod` they expect
+a backend on `localhost:8000`, or set `COMPRESR_BASE_URL` to another endpoint.
 
 ## Questions?
 
