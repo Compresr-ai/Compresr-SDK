@@ -120,19 +120,12 @@ for runnable end-to-end examples.
 
 ## Run CI Locally
 
-Test all workflows locally before pushing:
-
 ```bash
-./test_ci_local.sh    # auto-installs `act` on first run
+./test_ci_local.sh           # runs lint and tests against localhost:8000
+./test_ci_local.sh --prod    # runs against api.compresr.ai
 ```
 
-For tests requiring an API key, create `.secrets`:
-
-```bash
-echo "COMPRESR_API_KEY=your_key" > .secrets
-```
-
-Requires [GitHub CLI](https://cli.github.com/) and [act](https://github.com/nektos/act).
+See [CONTRIBUTING.md](CONTRIBUTING.md#test-locally-before-pushing) for setup.
 
 ## Support
 
