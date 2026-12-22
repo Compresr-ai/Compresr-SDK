@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 from typing import Any, Dict, List, Optional
 from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.error import HTTPError
@@ -292,4 +293,43 @@ class TestAsyncRetry:
         with pytest.raises(Exception):
             await client.compress_async(context="x", query="y")
         assert call_count["n"] == 1
+        await client.aclose()
+
+
+@pytest.mark.parametrize("hint", ["4", "0.25", "invalid", "nan"])
+def test_sync_429_retry_after_header(hint: str) -> None:
+    client = _make_client(
+        retry_config=RetryConfig(max_retries=1, initial_backoff_s=2.0, jitter=0.0),
+    )
+    success = MagicMock()
+    success.__enter__.return_value.read.return_value = json.dumps(SUCCESS_BODY).encode()
+    with (
+        patch(
+            "compresr.services.proxy.urlopen",
+            side_effect=[_http_error(429, {"error": "rate"}, hint), success],
+        ),
+        patch("compresr.services.proxy.time.sleep") as sleep_mock,
+    ):
+        result = client.compress(context="x", query="y")
+    assert result.data.compressed_context == "compressed"
+    sleep_mock.assert_called_once_with(2.0 if hint in ("invalid", "nan") else float(hint))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("hint", ["4", "0.25", "invalid", "nan"])
+async def test_async_429_retry_after_header(hint: str) -> None:
+    client = _make_client(
+        retry_config=RetryConfig(max_retries=1, initial_backoff_s=2.0, jitter=0.0),
+    )
+    responses = [
+        MagicMock(status_code=429, json=lambda: {"error": "rate"}, headers={"Retry-After": hint}),
+        MagicMock(status_code=200, json=lambda: SUCCESS_BODY, headers={}),
+    ]
+    client._async_client.request = AsyncMock(side_effect=responses)  # type: ignore[method-assign]
+    try:
+        with patch("compresr.services.proxy.asyncio.sleep", new=AsyncMock()) as sleep_mock:
+            result = await client.compress_async(context="x", query="y")
+        assert result.data.compressed_context == "compressed"
+        sleep_mock.assert_awaited_once_with(2.0 if hint in ("invalid", "nan") else float(hint))
+    finally:
         await client.aclose()

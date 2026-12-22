@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import math
 import os
 import ssl
 import time
@@ -241,10 +242,17 @@ class HTTPClient:
             )
         elif status_code == STATUS_CODES.RATE_LIMITED:
             retry = body.get("retry_after")
-            retry_msg = f" Retry after {retry} seconds." if retry else ""
+            if (
+                isinstance(retry, bool)
+                or not isinstance(retry, (int, float))
+                or not math.isfinite(retry)
+                or retry < 0
+            ):
+                retry = None
+            retry_msg = f" Retry after {retry} seconds." if retry is not None else ""
             raise RateLimitError(
                 f"Rate limit exceeded: {msg}.{retry_msg}",
-                retry_after=retry if isinstance(retry, int) else None,
+                retry_after=retry,
                 response_data=body,
             )
         elif status_code == 402:  # Payment Required
