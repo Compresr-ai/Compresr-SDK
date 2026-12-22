@@ -103,7 +103,7 @@ class RateLimitError(CompresrError):
     def __init__(
         self,
         message: str,
-        retry_after: Optional[int] = None,
+        retry_after: Optional[float] = None,
         response_data: Optional[dict] = None,
     ):
         super().__init__(message, response_data, "rate_limit_exceeded")
